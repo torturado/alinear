@@ -9,9 +9,11 @@ Align Linux monitors by eye. Move the pointer along a screen edge until the guid
 1. Select the monitor to move in the diagram. Clicking the reference monitor swaps their roles.
 2. Choose **Align**. On the reference monitor, move the pointer into the edge facing the selected monitor.
 3. Line up the turquoise guide with the blue crosshair across the physical gap. Click the edge to preview the layout.
-4. Choose **Apply**, try crossing the seam, then choose **Keep** within 15 seconds. **Revert**, closing the window during confirmation, or letting the timer expire restores the previous positions.
+4. Choose **Apply** and try crossing the seam. Within 15 seconds, choose **Keep** for this session or **Save permanently** for future logins. Choosing **Revert**, closing the confirmation window or letting the timer expire restores the previous positions.
 
-Changes apply to the current desktop session. Your desktop may reset them on a configuration reload, reconnection or login. For different pixel densities the crossing is exact at the chosen point. Matching every point would also require adjusting the display scales.
+If the monitors are already aligned, choose **Save permanently** in the main window to save their current positions.
+
+For different pixel densities the crossing is exact at the chosen point. Matching every point would also require adjusting the display scales.
 
 | Key | Action |
 | --- | --- |
@@ -20,8 +22,15 @@ Changes apply to the current desktop session. Your desktop may reset them on a c
 | Arrows | Move the guide one desktop pixel |
 | Shift + arrows | Move ten pixels |
 | Enter | Continue to the next step |
+| Ctrl+S | Save the current positions permanently |
 | Esc | Cancel the guide, discard a preview or revert |
 | ? / Q | Show shortcuts / quit |
+
+## Restoring saved positions
+
+On Omarchy with monitor panel settings enabled, Alinear updates the positions in `$XDG_STATE_HOME/omarchy/monitors/settings` (normally `~/.local/state/omarchy/monitors/settings`). Omarchy reapplies them at login, on configuration reload and when a display reconnects. Existing resolution, scale and rotation settings are preserved.
+
+On other supported desktops, Alinear saves the layout in `$XDG_CONFIG_HOME/autostart/alinear-layout.desktop` (normally `~/.config/autostart/alinear-layout.desktop`). Install `alinear` on your session's PATH before saving. At login, `alinear --restore` waits up to ten seconds for the same monitors, connectors and logical sizes. If your session skips XDG autostart, add `alinear --restore` to your compositor's startup commands.
 
 ## Linux desktops
 

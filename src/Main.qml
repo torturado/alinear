@@ -19,17 +19,20 @@ ApplicationWindow {
 
     readonly property bool preview: backend.phase === phaseIds.preview
     readonly property bool confirming: backend.phase === phaseIds.confirming
-    readonly property bool busy: backend.phase === phaseIds.applying || backend.phase === phaseIds.reverting
-    readonly property bool compact: width < 510
+    readonly property bool busy: backend.saving || backend.phase === phaseIds.applying || backend.phase === phaseIds.reverting
+    readonly property bool compact: width < 620
+    readonly property bool canSave: backend.ready || confirming
     onClosing: event => event.accepted = backend.requestClose()
 
     function advance() {
+        if (busy) return
         if (backend.ready) backend.start()
         else if (preview) backend.apply()
         else if (confirming) backend.keep()
     }
 
     Shortcut { sequence: "Q"; onActivated: win.close() }
+    Shortcut { sequence: "Ctrl+S"; autoRepeat: false; enabled: !help.visible && win.canSave && !win.busy; onActivated: backend.save() }
     Shortcut { sequence: "?"; enabled: !win.busy && !win.confirming; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Escape"; enabled: !help.visible; onActivated: backend.cancel() }
     Shortcut { sequence: "Return"; autoRepeat: false; enabled: !help.visible; onActivated: win.advance() }
@@ -88,8 +91,12 @@ ApplicationWindow {
                 font.pixelSize: 14
                 lineHeight: 1.15
                 text: {
+                    if (backend.saving) return qsTr("Saving layout…")
+                    if (win.confirming) {
+                        const timer = qsTr("Restoring the previous layout in %1 s.").arg(backend.remaining)
+                        return backend.message ? backend.message + "\n" + timer : timer
+                    }
                     if (backend.message) return backend.message
-                    if (win.confirming) return qsTr("Restoring the previous layout in %1 s.").arg(backend.remaining)
                     if (win.preview) return qsTr("Check the new position before applying it to this session.")
                     if (win.busy) return qsTr("Checking the monitor positions…")
                     return qsTr("Select the monitor to move. Click the reference monitor to swap them.")
@@ -98,11 +105,12 @@ ApplicationWindow {
 
             GridLayout {
                 Layout.fillWidth: true
-                visible: backend.ready || backend.phase !== phaseIds.idle
-                columns: win.compact ? 1 : 2
+                visible: backend.ready || backend.saving || backend.phase !== phaseIds.idle
+                columns: win.compact || win.confirming ? 1 : 2
                 rowSpacing: 12
                 columnSpacing: 16
                 Label {
+                    visible: !win.confirming
                     Layout.fillWidth: true
                     text: qsTr("Move %1 relative to %2").arg(backend.target).arg(backend.reference)
                     textFormat: Text.PlainText
@@ -110,18 +118,33 @@ ApplicationWindow {
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap
                 }
-                RowLayout {
+                GridLayout {
                     Layout.alignment: Qt.AlignRight
-                    spacing: 10
+                    Layout.fillWidth: win.compact
+                    columns: win.compact ? 2 : 3
+                    columnSpacing: 8
+                    rowSpacing: 8
                     ActionButton {
-                        visible: win.preview || win.confirming || win.busy
+                        Layout.columnSpan: win.compact && win.confirming ? 2 : 1
+                        Layout.fillWidth: win.compact
+                        visible: win.canSave || backend.saving
+                        enabled: !win.busy
+                        text: qsTr("Save permanently")
+                        leftPadding: 12
+                        rightPadding: 12
+                        onClicked: backend.save()
+                    }
+                    ActionButton {
+                        Layout.fillWidth: win.compact
+                        visible: win.preview || win.confirming || (win.busy && !backend.saving)
                         enabled: !win.busy
                         text: win.confirming || backend.phase === phaseIds.reverting ? qsTr("Revert") : qsTr("Cancel")
                         onClicked: backend.cancel()
                     }
                     ActionButton {
+                        Layout.fillWidth: win.compact
                         primary: true
-                        enabled: backend.ready || win.preview || win.confirming
+                        enabled: !win.busy && (backend.ready || win.preview || win.confirming)
                         text: win.preview || backend.phase === phaseIds.applying ? qsTr("Apply")
                               : win.confirming || backend.phase === phaseIds.reverting ? qsTr("Keep") : qsTr("Align")
                         onClicked: win.advance()
@@ -154,6 +177,11 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
                 lineHeight: 1.4
                 text: qsTr("Tab   Choose a monitor or edge\nSpace   Select or continue\nArrows   Move the guide by 1 px\nShift + arrows   Move by 10 px\nEnter   Continue\nEsc   Cancel or revert\nQ   Quit")
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Ctrl+S   Save permanently")
             }
             ActionButton {
                 Layout.alignment: Qt.AlignRight

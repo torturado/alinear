@@ -95,8 +95,8 @@ Rectangle {
             readonly property real seamY: backend.edge === 2 ? ref.y : target.y
             x: Math.round(((horizontal ? seamX : ref.x + backend.guide) - map.bounds.x) * map.ratio) - width / 2
             y: Math.round(((horizontal ? ref.y + backend.guide : seamY) - map.bounds.y) * map.ratio) - height / 2
-            width: horizontal ? 36 : 2
-            height: horizontal ? 2 : 36
+            width: horizontal ? (Math.min(ref.width, target.width) * map.ratio < 140 ? 12 : 36) : 2
+            height: horizontal ? 2 : (Math.min(ref.height, target.height) * map.ratio < 100 ? 12 : 36)
             color: theme.accent
         }
     }

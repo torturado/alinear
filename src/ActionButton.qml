@@ -13,6 +13,17 @@ Button {
     rightPadding: 18
     hoverEnabled: true
     opacity: enabled ? 1 : 0.6
+    // Let the focused action take precedence over the window's default action.
+    Keys.onShortcutOverride: event => {
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            event.accepted = true
+    }
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            event.accepted = true
+            if (!event.isAutoRepeat) control.click()
+        }
+    }
     background: Rectangle {
         radius: theme.radius
         color: control.primary ? theme.accent : Qt.alpha(theme.foreground, 0.07)

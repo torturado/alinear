@@ -12,7 +12,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(Wayland REQUIRED IMPORTED_TARGET wayland-client)
 
 add_executable(alinear
-    src/main.cpp src/backend.cpp src/outputs.cpp src/wayland.cpp
+    src/main.cpp src/backend.cpp src/layoutstore.cpp src/outputs.cpp src/wayland.cpp
     src/theme.cpp src/translator.cpp src/resources.qrc)
 target_compile_options(alinear PRIVATE -Wall -Wextra)
 target_include_directories(alinear PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

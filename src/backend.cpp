@@ -25,6 +25,21 @@ static QSet<QString> reachable(const Layout &layout, const QString &start) {
 Backend::Backend() {
     connect(&m_outputs, &Outputs::changed, this, &Backend::refresh);
     connect(&m_outputs, &Outputs::finished, this, &Backend::completed);
+    connect(&m_store, &LayoutStore::finished, this, [this](LayoutStore::Result result) {
+        m_saving = false;
+        if (result == LayoutStore::Result::Saved) {
+            reset(tr("Layout saved for future logins."));
+        } else if (Outputs::current() != displayed() || !m_outputs.problem().isEmpty()) {
+            reset(tr("Displays changed. Check the current layout."));
+        } else {
+            m_notice = result == LayoutStore::Result::InstallRequired
+                ? tr("Add alinear to your PATH to restore the layout at login.")
+                : tr("Could not save the layout. Check permissions and try again.");
+            if (m_phase == Confirming)
+                m_countdown.start(1000);
+            emit changed();
+        }
+    });
     connect(&m_countdown, &QTimer::timeout, this, [this] {
         if (--m_remaining <= 0)
             cancel();
@@ -35,6 +50,8 @@ Backend::Backend() {
 }
 
 void Backend::refresh() {
+    if (m_saving)
+        return;
     if (m_phase == Idle) {
         reset(m_original == Outputs::current() ? m_notice : QString());
     } else if (Outputs::current() != displayed() || !m_outputs.problem().isEmpty()) {
@@ -90,7 +107,7 @@ QString Backend::message() const {
 }
 
 bool Backend::ready() const {
-    return m_phase == Idle && m_outputs.problem().isEmpty();
+    return !m_saving && m_phase == Idle && m_outputs.problem().isEmpty();
 }
 
 void Backend::select(const QString &name) {
@@ -202,11 +219,27 @@ void Backend::completed(bool success) {
 }
 
 void Backend::keep() {
-    if (m_phase == Confirming)
+    if (!m_saving && m_phase == Confirming)
         reset(tr("Layout applied for this session."));
 }
 
+void Backend::save() {
+    if (m_saving || (m_phase != Idle && m_phase != Confirming))
+        return;
+    if (Outputs::current() != displayed() || !m_outputs.problem().isEmpty()) {
+        reset(tr("Displays changed. Check the current layout."));
+        return;
+    }
+    m_countdown.stop();
+    m_saving = true;
+    m_notice.clear();
+    emit changed();
+    m_store.save(displayed());
+}
+
 void Backend::cancel() {
+    if (m_saving)
+        return;
     if (m_phase == Confirming) {
         m_countdown.stop();
         m_phase = Reverting;
@@ -218,6 +251,8 @@ void Backend::cancel() {
 }
 
 bool Backend::requestClose() {
+    if (m_saving)
+        return false;
     if (m_phase == Idle || m_phase == Preview)
         return true;
     if (m_phase != Guiding)

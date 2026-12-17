@@ -73,6 +73,7 @@ int main(int argc, char *argv[]) {
     parser.setApplicationDescription("Align monitors with on-screen guides.");
     parser.addHelpOption();
     parser.addVersionOption();
+    parser.addOption({"restore", "Restore the saved XDG login layout without opening a window."});
     parser.process(app);
     if (app.platformName() == "offscreen" && !qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT")) {
         qCritical("Alinear requires a graphical desktop.");
@@ -83,6 +84,8 @@ int main(int argc, char *argv[]) {
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
     app.setDesktopFileName("alinear");
+    if (parser.isSet("restore"))
+        return LayoutStore::restoreAtLogin();
     app.setWindowIcon(QIcon::fromTheme("alinear", QIcon(":/alinear.svg")));
 
     QQuickStyle::setStyle("Material");

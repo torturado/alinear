@@ -1,6 +1,7 @@
 #pragma once
 
 #include "outputs.h"
+#include "layoutstore.h"
 #include <QVariantList>
 
 class Backend final : public QObject {
@@ -12,6 +13,7 @@ class Backend final : public QObject {
     Q_PROPERTY(QString target READ target NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
+    Q_PROPERTY(bool saving READ saving NOTIFY changed)
     Q_PROPERTY(int remaining READ remaining NOTIFY changed)
     Q_PROPERTY(int edge READ edge NOTIFY guideChanged)
     Q_PROPERTY(int guide READ guide NOTIFY guideChanged)
@@ -29,6 +31,7 @@ public:
     QString target() const { return m_target; }
     QString message() const;
     bool ready() const;
+    bool saving() const { return m_saving; }
     QVariantList monitors() const;
     QRect bounds() const;
     int remaining() const { return m_remaining; }
@@ -42,6 +45,7 @@ public:
     Q_INVOKABLE void preview();
     Q_INVOKABLE void apply();
     Q_INVOKABLE void keep();
+    Q_INVOKABLE void save();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE bool requestClose();
     void guideFailed();
@@ -58,6 +62,8 @@ private:
     void completed(bool success);
     const Layout &displayed() const;
     Outputs m_outputs;
+    LayoutStore m_store;
+    bool m_saving = false;
     Phase m_phase = Idle;
     Layout m_original;
     Layout m_preview;
