@@ -26,7 +26,7 @@ private:
     void watch(QScreen *screen);
     void check();
     void complete(bool success);
-    bool matches(const Layout &layout) const;
+    bool hasOutputs(const Layout &layout) const;
 
     WaylandOutputs *m_wayland = nullptr;
     QProcess m_xrandr;

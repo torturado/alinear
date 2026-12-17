@@ -1,6 +1,7 @@
 #include "wayland.h"
 
 #include <QPointer>
+#include <QSet>
 #include <QWaylandClientExtension>
 #include <wayland-client.h>
 #include "qwayland-wlr-output-management-unstable-v1.h"
@@ -20,14 +21,12 @@ public:
     Head(::zwlr_output_head_v1 *head, QObject *parent) : QObject(parent), zwlr_output_head_v1(head) {}
     ~Head() override { zwlr_output_head_v1_destroy(object()); }
     QString name;
-    QPoint position;
     bool enabled = false;
     bool removed = false;
 
     void zwlr_output_head_v1_mode(::zwlr_output_mode_v1 *mode) override { new Mode(mode, parent()); }
     void zwlr_output_head_v1_name(const QString &value) override { name = value; }
     void zwlr_output_head_v1_enabled(int32_t value) override { enabled = value; }
-    void zwlr_output_head_v1_position(int32_t x, int32_t y) override { position = {x, y}; }
     void zwlr_output_head_v1_finished() override { removed = true; }
 };
 
@@ -103,20 +102,24 @@ bool WaylandOutputs::supported() const {
     return m_manager->isActive() && m_manager->ready;
 }
 
-bool WaylandOutputs::matches(const Positions &expected) const {
+bool WaylandOutputs::hasOutputs(const Layout &layout) const {
     if (!supported())
         return false;
-    Positions current;
+    QSet<QString> seen;
+    qsizetype active = 0;
     for (const Head *head : m_manager->heads) {
-        if (head->removed || head->name.isEmpty() || current.contains(head->name))
+        if (head->removed || head->name.isEmpty() || seen.contains(head->name))
+            return false;
+        seen.insert(head->name);
+        if (head->enabled != layout.contains(head->name))
             return false;
         if (head->enabled)
-            current.insert(head->name, head->position);
+            ++active;
     }
-    return current == expected;
+    return active == layout.size();
 }
 
-void WaylandOutputs::apply(const Positions &positions) {
+void WaylandOutputs::apply(const Layout &layout) {
     // Drop any late reply from a request that has already timed out.
     delete m_manager->pending.data();
     auto *config = new Configuration(m_manager->create_configuration(m_manager->serial), this);
@@ -129,7 +132,7 @@ void WaylandOutputs::apply(const Positions &positions) {
             continue;
         }
         auto *target = config->enable_head(head->object());
-        const QPoint point = positions.value(head->name);
+        const QPoint point = layout.value(head->name).topLeft();
         zwlr_output_configuration_head_v1_set_position(target, point.x(), point.y());
         zwlr_output_configuration_head_v1_destroy(target);
     }

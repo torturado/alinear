@@ -5,13 +5,6 @@
 #include <QScreen>
 #include <QStandardPaths>
 
-static WaylandOutputs::Positions positions(const Layout &layout) {
-    WaylandOutputs::Positions result;
-    for (auto it = layout.begin(); it != layout.end(); ++it)
-        result.insert(it.key(), it->topLeft());
-    return result;
-}
-
 Outputs::Outputs() {
     for (QScreen *screen : qGuiApp->screens())
         watch(screen);
@@ -71,8 +64,11 @@ void Outputs::normalize(Layout &layout) {
         rect.translate(-bounds.topLeft());
 }
 
-bool Outputs::matches(const Layout &layout) const {
-    return current() == layout && (!m_wayland || m_wayland->matches(positions(layout)));
+bool Outputs::hasOutputs(const Layout &layout) const {
+    // Hyprland can move a screen through xdg-output without resending the
+    // wlr head's position. Use QScreen for geometry and match heads by name.
+    return layout.size() == qGuiApp->screens().size() && !layout.contains("")
+        && (!m_wayland || m_wayland->hasOutputs(layout));
 }
 
 QString Outputs::problem() const {
@@ -88,7 +84,7 @@ QString Outputs::problem() const {
     const Layout layout = current();
     if (layout.size() < 2)
         return tr("Connect a second monitor and extend your desktop.");
-    if (layout.size() != qGuiApp->screens().size() || layout.contains("") || !matches(layout))
+    if (!hasOutputs(layout))
         return tr("Cannot match monitors to desktop coordinates.");
     for (auto it = layout.begin(); it != layout.end(); ++it) {
         for (auto other = layout.begin(); other != it; ++other) {
@@ -100,7 +96,7 @@ QString Outputs::problem() const {
 }
 
 void Outputs::apply(const Layout &from, const Layout &to) {
-    if (!matches(from) || from.keys() != to.keys() || !problem().isEmpty()) {
+    if (current() != from || from.keys() != to.keys() || !problem().isEmpty()) {
         emit finished(false);
         return;
     }
@@ -108,7 +104,7 @@ void Outputs::apply(const Layout &from, const Layout &to) {
     m_accepted = false;
     m_timeout.start(5000);
     if (m_wayland) {
-        m_wayland->apply(positions(to));
+        m_wayland->apply(to);
     } else {
         QStringList args;
         for (auto it = to.begin(); it != to.end(); ++it)
@@ -135,7 +131,7 @@ void Outputs::complete(bool success) {
 void Outputs::check() {
     if (m_expected.isEmpty()) {
         emit changed();
-    } else if (m_accepted && matches(m_expected)) {
+    } else if (m_accepted && current() == m_expected && hasOutputs(m_expected)) {
         m_timeout.stop();
         m_expected.clear();
         emit finished(true);
