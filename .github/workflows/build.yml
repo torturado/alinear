@@ -1,0 +1,27 @@
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed git base-devel cmake qt6-base
+          qt6-declarative qt6-wayland qt6-svg wayland layer-shell-qt ttf-dejavu
+      - uses: actions/checkout@v4
+      - run: bin/build
+      - name: Render the main window
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_FORCE_STDERR_LOGGING: "1"
+          OMARCHY_LOOK_SCREENSHOT: /tmp/alinear.png
+        run: |
+          timeout 15 build/alinear
+          test -s "$OMARCHY_LOOK_SCREENSHOT"

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Alinear
+Comment=Align your monitors with on-screen guides
+Comment[es]=Alinea tus monitores con guías en pantalla
+Comment[da]=Justér dine skærme med hjælpelinjer
+Comment[ar]=محاذاة الشاشات باستخدام خطوط إرشادية
+Exec=alinear
+Icon=alinear
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=display;screen;monitor;layout;
+StartupWMClass=alinear
